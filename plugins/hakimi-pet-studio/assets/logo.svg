@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8B7BFF"/>
+      <stop offset="100%" stop-color="#FF8EC7"/>
+    </linearGradient>
+    <linearGradient id="ear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFE1F1"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)"/>
+  <!-- Cat ears -->
+  <path d="M14 28 L16 11 L29 22 Z" fill="url(#ear)"/>
+  <path d="M50 28 L48 11 L35 22 Z" fill="url(#ear)"/>
+  <path d="M17.5 24 L18.5 15 L25.5 21.5 Z" fill="#FF9CD0"/>
+  <path d="M46.5 24 L45.5 15 L38.5 21.5 Z" fill="#FF9CD0"/>
+  <!-- Face -->
+  <ellipse cx="32" cy="37" rx="19" ry="16" fill="#FFFFFF"/>
+  <!-- Heterochromia eyes: left amber gold, right pink-purple -->
+  <circle cx="24.5" cy="36" r="3.4" fill="#F5A623"/>
+  <circle cx="23.6" cy="34.9" r="1.1" fill="#FFFFFF"/>
+  <circle cx="39.5" cy="36" r="3.4" fill="#C46CFF"/>
+  <circle cx="38.6" cy="34.9" r="1.1" fill="#FFFFFF"/>
+  <!-- Blush -->
+  <ellipse cx="19" cy="40.5" rx="3" ry="1.6" fill="#FFB3D9" opacity="0.8"/>
+  <ellipse cx="45" cy="40.5" rx="3" ry="1.6" fill="#FFB3D9" opacity="0.8"/>
+  <!-- Cat mouth w -->
+  <path d="M28.5 41.5 Q30.2 44 32 41.8 Q33.8 44 35.5 41.5" fill="none" stroke="#6B4E71" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Gemini 4-point star hairpin -->
+  <path d="M20 20 L21.6 15.5 L23.2 20 L27.7 21.6 L23.2 23.2 L21.6 27.7 L20 23.2 L15.5 21.6 Z" fill="#6BE6FF" stroke="#FFFFFF" stroke-width="1"/>
+</svg>

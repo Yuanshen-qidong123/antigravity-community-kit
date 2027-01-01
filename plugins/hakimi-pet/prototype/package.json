@@ -11,6 +11,6 @@
     "check": "node --check main.js && node --check preload-pet.js && node --check preload-host.js && node --check src/manifest.js && node --check src/assets.js && node --check src/quota-hover.js && node --check src/click-reaction.js && node --check src/actions.js && node --check src/protocol.js && node --check src/state-machine.js && node --check src/hit-through.js && node --check src/ipc-transport.js && node --check src/host-lifecycle.js && node --check src/pet-runtime.js && node --check renderer/pet-renderer.js && node --check renderer/host-renderer.js"
   },
   "devDependencies": {
-    "electron": "^35.0.0"
+    "electron": "^35.7.5"
   }
 }

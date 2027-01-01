@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';" />
+  <title></title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .bar {
+      width: calc(100% - 8px);
+      height: calc(100% - 8px);
+      margin: 4px;
+      padding: 5px 6px 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1.5px solid rgba(139, 123, 255, 0.42);
+      box-shadow: 0 6px 18px rgba(36, 28, 64, 0.16), 0 1px 3px rgba(0, 0, 0, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(10px);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      flex-shrink: 0;
+      title: "直连状态";
+    }
+    .dot.warn {
+      background: #f59e0b;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: #1f1b2e;
+      font-size: 12.5px;
+      font-family: inherit;
+      padding: 2px 0;
+    }
+    input::placeholder {
+      color: #8b839e;
+    }
+    button.send {
+      border: none;
+      border-radius: 999px;
+      padding: 5px 11px;
+      background: linear-gradient(135deg, #8b7bff 0%, #f472b6 100%);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    button.send:hover { opacity: 0.92; }
+    button.send:active { transform: scale(0.95); }
+    button.send:disabled { opacity: 0.5; cursor: default; }
+    button.close {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1;
+      padding: 2px 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+      border-radius: 50%;
+    }
+    button.close:hover { color: #475569; background: rgba(148, 163, 184, 0.15); }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span id="dot" class="dot" title="桌面聊天直连"></span>
+    <input id="msg" type="text" placeholder="跟桌宠聊天，回车发送…" autocomplete="off" />
+    <button id="send" class="send">发送</button>
+    <button id="close" class="close" title="隐藏聊天框">×</button>
+  </div>
+  <script>
+    (function () {
+      const bridge = window.hakimiChatBridge;
+      const input = document.getElementById('msg');
+      const sendBtn = document.getElementById('send');
+      const closeBtn = document.getElementById('close');
+      const dot = document.getElementById('dot');
+
+      let composing = false;
+      let busy = false;
+
+      input.addEventListener('compositionstart', () => { composing = true; });
+      input.addEventListener('compositionend', () => { composing = false; });
+
+      async function doSend() {
+        if (busy) return;
+        const text = input.value.trim();
+        if (!text) return;
+        busy = true;
+        sendBtn.disabled = true;
+        input.value = '';
+        try {
+          if (bridge && typeof bridge.sendMessage === 'function') {
+            await bridge.sendMessage(text);
+          }
+        } finally {
+          busy = false;
+          sendBtn.disabled = false;
+          input.focus();
+        }
+      }
+
+      sendBtn.addEventListener('click', doSend);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !composing && !e.isComposing) {
+          e.preventDefault();
+          doSend();
+        } else if (e.key === 'Escape') {
+          if (bridge && typeof bridge.hideChat === 'function') bridge.hideChat();
+        }
+      });
+
+      closeBtn.addEventListener('click', () => {
+        if (bridge && typeof bridge.hideChat === 'function') bridge.hideChat();
+      });
+
+      if (bridge && typeof bridge.onRelayStatus === 'function') {
+        bridge.onRelayStatus((st) => {
+          const online = Boolean(st && st.relayOnline);
+          dot.classList.toggle('warn', !online);
+          dot.title = online
+            ? '已绑定当前反重力对话窗口，回车直接发给桌宠'
+            : '未绑定对话窗口：请在目标对话的右侧边栏打开「3D桌宠控制台」';
+          input.placeholder = online
+            ? '已直连当前对话，回车发给桌宠…'
+            : '未绑定窗口：请在对话右侧边栏打开面板…';
+        });
+      }
+
+      if (bridge && typeof bridge.onFocusInput === 'function') {
+        bridge.onFocusInput(() => {
+          setTimeout(() => input.focus(), 30);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

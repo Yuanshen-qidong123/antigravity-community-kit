@@ -137,6 +137,10 @@ class PetRuntimeCoordinator {
     this.gazeTimer = null;
     this.lastGazeCursor = null;
     this.cachedGlbModelBase64 = null;
+    this.activeModelPath = (this.assetBundle && this.assetBundle.glbModel && this.assetBundle.glbModel.exists)
+      ? this.assetBundle.glbModel.path
+      : null;
+    this.modelVersion = 1;
     this.renderMode = 'four-state-3d';
     this.idleActivityKey = null;
     this.idleActivityTimer = null;
@@ -200,6 +204,9 @@ class PetRuntimeCoordinator {
   }
 
   hasGlbModel() {
+    if (this.activeModelPath && fs.existsSync(this.activeModelPath)) {
+      return true;
+    }
     return Boolean(this.assetBundle && this.assetBundle.glbModel && this.assetBundle.glbModel.exists);
   }
 
@@ -210,12 +217,37 @@ class PetRuntimeCoordinator {
     if (this.cachedGlbModelBase64 !== null) {
       return this.cachedGlbModelBase64;
     }
+    const targetPath = (this.activeModelPath && fs.existsSync(this.activeModelPath))
+      ? this.activeModelPath
+      : this.assetBundle.glbModel.path;
     try {
-      this.cachedGlbModelBase64 = fs.readFileSync(this.assetBundle.glbModel.path).toString('base64');
+      this.cachedGlbModelBase64 = fs.readFileSync(targetPath).toString('base64');
       return this.cachedGlbModelBase64;
     } catch (_err) {
       return null;
     }
+  }
+
+  setGlbModelPath(modelPath) {
+    if (this.disposed) {
+      return { ok: false, error: 'disposed' };
+    }
+    const raw = typeof modelPath === 'string' ? modelPath.trim() : '';
+    if (!raw || !/\.glb$/i.test(raw)) {
+      return { ok: false, error: 'invalid-glb-path' };
+    }
+    if (!fs.existsSync(raw)) {
+      return { ok: false, error: 'model-file-not-found' };
+    }
+    this.activeModelPath = raw;
+    this.cachedGlbModelBase64 = null;
+    this.modelVersion += 1;
+    this.pushSnapshotToRenderer();
+    return {
+      ok: true,
+      modelPath: this.activeModelPath,
+      modelVersion: this.modelVersion,
+    };
   }
 
   setRenderMode(mode) {
@@ -259,6 +291,9 @@ class PetRuntimeCoordinator {
     return {
       ...base,
       petSize: this.petSize,
+      soundEnabled: this.soundEnabled,
+      activeModelPath: this.activeModelPath,
+      modelVersion: this.modelVersion,
       renderMode: this.renderMode,
       postureClips: this.sm.manifest.sourceMeta?.postureClips,
       reaction: reactionState,
@@ -291,7 +326,8 @@ class PetRuntimeCoordinator {
     const nowMs = this.now();
     const expiresAt = durationMs > 0 ? nowMs + durationMs : null;
     this.noticeIsAmbient = Boolean(options && options.ambient);
-    this.lastNotice = { text, status, at: nowMs, expiresAt };
+    const silentSpeakMs = options && typeof options.silentSpeakMs === 'number' ? options.silentSpeakMs : 0;
+    this.lastNotice = { text, status, at: nowMs, expiresAt, silentSpeakMs };
     if (durationMs > 0) {
       this.noticeTimer = setTimeout(() => {
         this.noticeTimer = null;
@@ -415,6 +451,61 @@ class PetRuntimeCoordinator {
     this.emitAudioCommand(payload);
     this.pushSnapshotToRenderer();
     return { played: true, reason: null, audioKey, url: entry.url, id: payload.id };
+  }
+
+  speak(options = {}) {
+    const text = typeof options.text === 'string' ? options.text.trim() : '';
+    const mode = typeof options.mode === 'string' ? options.mode.toLowerCase() : 'auto';
+    const tone = typeof options.tone === 'string' ? options.tone : 'info';
+    const volume = typeof options.volume === 'number'
+      ? Math.max(0, Math.min(1, options.volume))
+      : 0.75;
+
+    let resolvedUrl = typeof options.audioUrl === 'string' ? options.audioUrl.trim() : '';
+    if (!resolvedUrl && typeof options.audioPath === 'string' && options.audioPath.trim()) {
+      const p = options.audioPath.trim();
+      const { pathToFileURL } = require('node:url');
+      resolvedUrl = pathToFileURL(p).href;
+    }
+
+    const wantVoice = mode !== 'text' && Boolean(resolvedUrl) && this.soundEnabled;
+    const wantBubble = mode !== 'voice' && Boolean(text);
+
+    const autoDurationMs = Math.max(2200, Math.min(10000, text.length * 140 + 1200));
+    const durationMs = typeof options.durationMs === 'number' && options.durationMs > 0
+      ? options.durationMs
+      : autoDurationMs;
+
+    let played = false;
+    if (wantVoice) {
+      this.audioSeq += 1;
+      const payload = {
+        id: this.audioSeq,
+        audioKey: 'custom-speak',
+        url: resolvedUrl,
+        source: 'api-speak',
+        volume,
+        ts: this.now(),
+      };
+      this.lastAudioEvent = payload;
+      this.emitAudioCommand(payload);
+      played = true;
+    }
+
+    if (wantBubble) {
+      const silentSpeakMs = played ? 0 : Math.min(durationMs, Math.max(1500, text.length * 110 + 600));
+      this.setNotice(text, tone, durationMs, { ambient: false, silentSpeakMs });
+    } else if (played) {
+      this.pushSnapshotToRenderer();
+    }
+
+    return {
+      ok: true,
+      mode,
+      spokeText: wantBubble ? text : null,
+      playedAudio: played,
+      durationMs,
+    };
   }
 
   syncWorkAreaForPoint(point) {
@@ -923,7 +1014,21 @@ class PetRuntimeCoordinator {
     if (win) {
       const bounds = { ...snapshot.windowPos, ...snapshot.windowSize };
       const previous = win.getBounds?.();
-      if (!previous || Object.keys(bounds).some(key => Math.abs(bounds[key] - previous[key]) > 1)) win.setBounds?.(bounds);
+      if (!previous) {
+        win.setBounds?.(bounds);
+      } else {
+        const sizeChanged = Math.abs(bounds.width - previous.width) > 1 || Math.abs(bounds.height - previous.height) > 1;
+        const posChanged = Math.abs(bounds.x - previous.x) > 1 || Math.abs(bounds.y - previous.y) > 1;
+        if (sizeChanged) {
+          win.setBounds?.(bounds);
+        } else if (posChanged) {
+          if (typeof win.setPosition === 'function') {
+            win.setPosition(bounds.x, bounds.y);
+          } else {
+            win.setBounds?.(bounds);
+          }
+        }
+      }
       if (snapshot.petWindowVisible) {
         if (!win.isVisible?.() && typeof win.showInactive === 'function') {
           win.showInactive();

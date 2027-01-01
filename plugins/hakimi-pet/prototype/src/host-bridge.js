@@ -153,6 +153,10 @@ class HostHttpBridge {
         pid: process.pid,
         phase: snap ? snap.phase : null,
         state: snap ? snap.state : null,
+        petSize: snap ? snap.petSize : null,
+        soundEnabled: snap ? snap.soundEnabled : null,
+        activeModelPath: snap ? snap.activeModelPath : null,
+        modelVersion: snap ? snap.modelVersion : null,
         renderMode: snap ? snap.renderMode : null,
         connectedClients: this.clients.size,
       }, corsOrigin);
@@ -161,6 +165,22 @@ class HostHttpBridge {
 
     if (!this.validateAuth(req, urlObj)) {
       sendJson(res, 401, { ok: false, error: 'unauthorized' }, corsOrigin);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/status') {
+      const snap = this.coordinator ? this.coordinator.getSnapshot() : null;
+      sendJson(res, 200, {
+        ok: true,
+        pid: process.pid,
+        phase: snap ? snap.phase : null,
+        state: snap ? snap.state : null,
+        petSize: snap ? snap.petSize : 100,
+        soundEnabled: snap ? snap.soundEnabled : true,
+        activeModelPath: snap ? snap.activeModelPath : null,
+        modelVersion: snap ? snap.modelVersion : 1,
+        connectedClients: this.clients.size,
+      }, corsOrigin);
       return;
     }
 
@@ -283,6 +303,50 @@ class HostHttpBridge {
         });
         this.coordinator.applyHostMessage(ack, 'host-bridge');
         sendJson(res, 200, { ok: true }, corsOrigin);
+        return;
+      }
+
+      if (pathname === '/api/speak') {
+        const result = typeof this.coordinator.speak === 'function'
+          ? this.coordinator.speak(body)
+          : { ok: false, error: 'speak-not-supported' };
+        sendJson(res, result && result.ok ? 200 : 501, result, corsOrigin);
+        return;
+      }
+
+      if (pathname === '/api/model') {
+        const result = typeof this.coordinator.setGlbModelPath === 'function'
+          ? this.coordinator.setGlbModelPath(body.modelPath)
+          : { ok: false, error: 'model-swap-not-supported' };
+        sendJson(res, result && result.ok ? 200 : 400, result, corsOrigin);
+        return;
+      }
+
+      if (pathname === '/api/config') {
+        if (typeof body.petSize === 'number' && typeof this.coordinator.setPetSize === 'function') {
+          this.coordinator.setPetSize(body.petSize);
+        }
+        if (typeof body.soundEnabled === 'boolean' && typeof this.coordinator.setSoundEnabled === 'function') {
+          this.coordinator.setSoundEnabled(body.soundEnabled);
+        }
+        const snap = this.coordinator.getSnapshot();
+        sendJson(res, 200, {
+          ok: true,
+          petSize: snap.petSize,
+          soundEnabled: snap.soundEnabled,
+          phase: snap.phase,
+          state: snap.state,
+        }, corsOrigin);
+        return;
+      }
+
+      if (pathname === '/api/screen-watch') {
+        if (typeof this.coordinator.captureScreenWatch !== 'function') {
+          sendJson(res, 501, { ok: false, error: 'screen-watch-not-supported' }, corsOrigin);
+          return;
+        }
+        const result = await this.coordinator.captureScreenWatch(body || {});
+        sendJson(res, result && result.ok ? 200 : 500, result, corsOrigin);
         return;
       }
     }

@@ -1,0 +1,12 @@
+{
+  "name": "hakimi-pet-studio",
+  "displayName": "3D桌宠陪伴控制台",
+  "version": "0.2.0",
+  "description": "3D 骨骼桌宠控制台：一键启动/召唤/隐藏桌宠，支持自定义人设与称呼、自定义陪看陪玩截屏频率（上限180秒）、实时换装 (.glb) 与气泡/可选本地语音输出。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开3D桌宠控制台",
+    "把3D桌宠召唤到桌面并对我说一句话",
+    "调整3D桌宠的人设、称呼或陪看频率"
+  ]
+}

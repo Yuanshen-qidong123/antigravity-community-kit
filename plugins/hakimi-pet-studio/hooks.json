@@ -1,0 +1,41 @@
+{
+  "hakimi-pet-posture-sync": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node src/pet-hook.js think",
+        "timeout": 3
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node src/pet-hook.js type",
+            "timeout": 3
+          }
+        ]
+      },
+      {
+        "matcher": "read_file|search_web",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node src/pet-hook.js think",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node src/pet-hook.js done",
+        "timeout": 3
+      }
+    ]
+  }
+}

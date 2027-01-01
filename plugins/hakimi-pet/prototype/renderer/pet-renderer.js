@@ -26,6 +26,7 @@
   let loadPromise = null;
   let loadFailed = false;
   let lastEngineState = null;
+  let loadedModelVersion = 0;
 
   function publishDebugStatus() {
     const st = engine ? engine.getStatus() : null;
@@ -154,22 +155,44 @@
   }
 
   let lastNoticeKey = '';
+  let silentSpeakTimer = null;
+
+  function clearSilentSpeakTimer() {
+    if (silentSpeakTimer) {
+      clearTimeout(silentSpeakTimer);
+      silentSpeakTimer = null;
+    }
+  }
 
   function renderActionNotice(notice) {
     if (!notice || !notice.text) {
       lastNoticeKey = '';
+      clearSilentSpeakTimer();
+      if (engine && (!audioEl || audioEl.paused)) {
+        engine.setSpeaking(false);
+      }
       actionNotice.classList.add('hidden');
       actionNoticeText.textContent = '';
       return;
     }
     const tone = String(notice.status || 'info');
-    const nextKey = tone + '|' + notice.text;
+    const nextKey = tone + '|' + notice.text + '|' + String(notice.at || '');
     actionNotice.setAttribute('data-tone', tone);
     actionNoticeText.textContent = notice.text;
     if (nextKey !== lastNoticeKey) {
       lastNoticeKey = nextKey;
       actionNotice.classList.add('hidden');
       void actionNotice.offsetWidth;
+      clearSilentSpeakTimer();
+      if (notice.silentSpeakMs > 0 && engine && (!audioEl || audioEl.paused)) {
+        engine.setSpeaking(true);
+        silentSpeakTimer = setTimeout(() => {
+          silentSpeakTimer = null;
+          if (engine && (!audioEl || audioEl.paused)) {
+            engine.setSpeaking(false);
+          }
+        }, notice.silentSpeakMs);
+      }
     }
     actionNotice.classList.remove('hidden');
   }
@@ -214,6 +237,18 @@
     stateBadgeText.textContent = String(activeReaction || state || 'idle').toUpperCase();
 
     renderActionNotice(notice);
+
+    const targetModelVersion = typeof snapshot.modelVersion === 'number' ? snapshot.modelVersion : 1;
+    if (loadedModelVersion !== 0 && loadedModelVersion !== targetModelVersion && !loadPromise) {
+      if (engine) {
+        engine.destroy();
+        engine = null;
+      }
+      loadFailed = false;
+      loadedModelVersion = targetModelVersion;
+    } else if (loadedModelVersion === 0) {
+      loadedModelVersion = targetModelVersion;
+    }
 
     if (ensureEngineLoaded()) {
       svg.classList.add('hidden');

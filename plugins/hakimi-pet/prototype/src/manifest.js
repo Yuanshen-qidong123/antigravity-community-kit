@@ -40,18 +40,18 @@ const SEQUENCE_FRAME_DURATION_MS = Object.freeze({
 
 // Shared DIP geometry for both geometric placeholder and final RGBA PNG frames.
 const DEFAULT_GEOMETRY = Object.freeze({
-  windowWidth: 168,
-  windowHeight: 196,
+  windowWidth: 240,
+  windowHeight: 230,
   // Collar anchor where the cursor holds the character during lift/air dragging.
-  collarAnchor: Object.freeze({ x: 84, y: 66 }),
+  collarAnchor: Object.freeze({ x: 120, y: 78 }),
   // Seat baseline inside the window so settling lands cleanly near cursor release.
-  seatAnchor: Object.freeze({ x: 84, y: 150 }),
+  seatAnchor: Object.freeze({ x: 120, y: 176 }),
   // Character bounding box in window-local DIP for hit-testing (transparent outside).
-  bodyHitBox: Object.freeze({ x: 38, y: 24, width: 92, height: 146 }),
+  bodyHitBox: Object.freeze({ x: 54, y: 36, width: 132, height: 162 }),
   // Foreground cloud work desk in front of the seated character.
-  deskHitBox: Object.freeze({ x: 24, y: 118, width: 120, height: 52 }),
+  deskHitBox: Object.freeze({ x: 36, y: 138, width: 168, height: 60 }),
   // Waist-below transition cloud bounds used briefly during settle/return.
-  waistCloudBox: Object.freeze({ x: 30, y: 112, width: 108, height: 54 }),
+  waistCloudBox: Object.freeze({ x: 46, y: 130, width: 148, height: 62 }),
 });
 
 // Rendering z-order layers: workCloudDesk stays strictly in front of the character body.
